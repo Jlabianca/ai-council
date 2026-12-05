@@ -1,0 +1,278 @@
+// AI Council — Cloudflare Worker
+// Holds your API keys and fans one question out to several AIs.
+//
+// Secrets (Settings → Variables and Secrets in the Cloudflare dashboard):
+//   ANTHROPIC_API_KEY   – Claude          (console.anthropic.com)
+//   OPENAI_API_KEY      – ChatGPT         (platform.openai.com)
+//   PERPLEXITY_API_KEY  – Perplexity      (perplexity.ai/account/api)
+//   META_API_KEY        – Muse Spark      (dev.meta.ai)
+//   COUNCIL_PASSCODE    – any phrase; the page must send it (stops strangers using your credits)
+// Optional plain variables:
+//   ALLOWED_ORIGINS     – e.g. https://jlabianca.github.io  (comma-separated, default *)
+//   CLAUDE_MODEL, OPENAI_MODEL, META_MODEL, PERPLEXITY_EFFORT, JUDGE_MODEL
+
+const today = () =>
+  new Date().toLocaleDateString("en-US", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "America/New_York",
+  });
+
+const MEMBER_PROMPT = () => `You are one member of the "AI Council": several different AI models answer the same question independently and the user compares the answers.
+Today is ${today()} (US Eastern).
+- Research with web search before answering; prefer the most recent information (today's injuries, lineups, lines, news).
+- Give a direct answer first, then the key reasons and the specific numbers behind them.
+- Say what could make the answer wrong.
+- End with one line in exactly this form: **Bottom line:** <your answer in one sentence> — Confidence: <0-100>%
+- For betting questions: no outcome is guaranteed; give the line/odds you found and where you found them.
+- Keep it under 350 words. Use Markdown.`;
+
+const JUDGE_PROMPT = `You chair the "AI Council". Several AI models answered the same question independently. Compare them for the user.
+Use Markdown with these sections:
+### Consensus
+What most members agree on (name who).
+### Where they split
+Real disagreements, and which side has the stronger evidence.
+### Chair's verdict
+One clear answer that synthesizes the council, with a confidence %.
+### Check before acting
+Facts that may be stale or that members contradicted each other on (e.g., odds, injury status).
+Do not invent facts that no member stated. Under 300 words.`;
+
+// ---------- helpers ----------
+async function post(url, headers, body) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+  });
+  const raw = await r.text();
+  let data = null;
+  try { data = JSON.parse(raw); } catch { /* not JSON */ }
+  if (!r.ok) {
+    const e = data && data.error;
+    const msg = (e && (e.message || e.type)) || (typeof e === "string" ? e : null) ||
+      (data && (data.message || data.detail)) || raw.slice(0, 300);
+    throw new Error(`${r.status} — ${typeof msg === "string" ? msg : JSON.stringify(msg)}`);
+  }
+  return data;
+}
+
+function dedupe(sources) {
+  const seen = new Set();
+  return sources.filter((s) => {
+    if (!s.url || seen.has(s.url)) return false;
+    seen.add(s.url);
+    return true;
+  }).slice(0, 12);
+}
+
+// OpenAI-style Responses API output (used by OpenAI, Meta, Perplexity Agent API)
+function parseResponses(data) {
+  let text = "";
+  const sources = [];
+  for (const item of data.output || []) {
+    if (item.type === "message") {
+      for (const c of item.content || []) {
+        if (c.type === "output_text" && c.text) {
+          text += c.text;
+          for (const a of c.annotations || []) {
+            if (a.url) sources.push({ title: a.title || a.url, url: a.url });
+          }
+        }
+      }
+    } else if (item.type === "search_results") {
+      for (const r of item.results || []) {
+        if (r.url) sources.push({ title: r.title || r.url, url: r.url });
+      }
+    }
+  }
+  if (!text && typeof data.output_text === "string") text = data.output_text;
+  for (const c of data.citations || []) {
+    if (typeof c === "string") sources.push({ title: c, url: c });
+  }
+  return { text: text.trim(), sources: dedupe(sources) };
+}
+
+// ---------- council members ----------
+const PROVIDERS = {
+  claude: {
+    name: "Claude",
+    keyName: "ANTHROPIC_API_KEY",
+    async run(prompt, env) {
+      const model = env.CLAUDE_MODEL || "claude-sonnet-5-5";
+      const content = [];
+      let data;
+      // Server-side web search can pause long turns; continue up to 3 times.
+      for (let i = 0; i < 4; i++) {
+        const messages = [{ role: "user", content: prompt }];
+        if (content.length) messages.push({ role: "assistant", content });
+        data = await post(
+          "https://api.anthropic.com/v1/messages",
+          { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+          {
+            model,
+            max_tokens: 4000,
+            system: MEMBER_PROMPT(),
+            messages,
+            tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }],
+          }
+        );
+        content.push(...(data.content || []));
+        if (data.stop_reason !== "pause_turn") break;
+      }
+      let text = "";
+      const cited = [];
+      const found = [];
+      for (const b of content) {
+        if (b.type === "text") {
+          text += b.text;
+          for (const c of b.citations || []) if (c.url) cited.push({ title: c.title || c.url, url: c.url });
+        } else if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+          for (const r of b.content) if (r.url) found.push({ title: r.title || r.url, url: r.url });
+        }
+      }
+      return { text: text.trim(), sources: dedupe(cited.length ? cited : found), model };
+    },
+  },
+
+  chatgpt: {
+    name: "ChatGPT",
+    keyName: "OPENAI_API_KEY",
+    async run(prompt, env) {
+      const model = env.OPENAI_MODEL || "gpt-6-astra";
+      const data = await post(
+        "https://api.openai.com/v1/responses",
+        { Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+        {
+          model,
+          input: [
+            { role: "developer", content: MEMBER_PROMPT() },
+            { role: "user", content: prompt },
+          ],
+          tools: [{ type: "web_search" }],
+        }
+      );
+      return { ...parseResponses(data), model };
+    },
+  },
+
+  perplexity: {
+    name: "Perplexity",
+    keyName: "PERPLEXITY_API_KEY",
+    async run(prompt, env) {
+      const effort = env.PERPLEXITY_EFFORT || "fast";
+      const data = await post(
+        "https://api.perplexity.ai/v1/agent",
+        { Authorization: `Bearer ${env.PERPLEXITY_API_KEY}` },
+        { effort, input: `${MEMBER_PROMPT()}\n\nQuestion: ${prompt}` }
+      );
+      return { ...parseResponses(data), model: `agent (${effort})` };
+    },
+  },
+
+  muse: {
+    name: "Muse",
+    keyName: "META_API_KEY",
+    async run(prompt, env) {
+      const model = env.META_MODEL || "muse-spark-1.3";
+      const data = await post(
+        "https://api.meta.ai/v1/responses",
+        { Authorization: `Bearer ${env.META_API_KEY}` },
+        {
+          model,
+          input: [
+            { role: "developer", content: MEMBER_PROMPT() },
+            { role: "user", content: prompt },
+          ],
+          tools: [{ type: "web_search" }],
+        }
+      );
+      return { ...parseResponses(data), model };
+    },
+  },
+};
+
+async function judge(prompt, answers, env) {
+  const body = answers
+    .map((a) => `## ${a.name}\n${String(a.text).slice(0, 6000)}`)
+    .join("\n\n");
+  const userMsg = `Question asked to the council:\n${prompt}\n\nTheir answers:\n\n${body}`;
+  if (env.ANTHROPIC_API_KEY) {
+    const model = env.JUDGE_MODEL || env.CLAUDE_MODEL || "claude-sonnet-5-5";
+    const data = await post(
+      "https://api.anthropic.com/v1/messages",
+      { "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+      { model, max_tokens: 2000, system: JUDGE_PROMPT, messages: [{ role: "user", content: userMsg }] }
+    );
+    const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
+    return { text: text.trim(), model };
+  }
+  if (env.OPENAI_API_KEY) {
+    const model = env.OPENAI_MODEL || "gpt-6-astra";
+    const data = await post(
+      "https://api.openai.com/v1/responses",
+      { Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+      { model, input: [{ role: "developer", content: JUDGE_PROMPT }, { role: "user", content: userMsg }] }
+    );
+    return { text: parseResponses(data).text, model };
+  }
+  throw new Error("The verdict needs a Claude or OpenAI key.");
+}
+
+// ---------- router ----------
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get("Origin") || "";
+    const allowed = (env.ALLOWED_ORIGINS || "*").split(",").map((s) => s.trim()).filter(Boolean);
+    const allowOrigin = allowed.includes("*") ? "*" : allowed.includes(origin) ? origin : allowed[0];
+    const cors = {
+      "Access-Control-Allow-Origin": allowOrigin,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, X-Council-Key",
+      "Access-Control-Max-Age": "86400",
+      Vary: "Origin",
+    };
+    const json = (obj, status = 200) =>
+      new Response(JSON.stringify(obj), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    const url = new URL(req.url);
+    if (env.COUNCIL_PASSCODE && req.headers.get("X-Council-Key") !== env.COUNCIL_PASSCODE) {
+      return json({ error: "Wrong or missing passcode" }, 401);
+    }
+
+    try {
+      if (url.pathname === "/providers" && req.method === "GET") {
+        const providers = {};
+        for (const [id, p] of Object.entries(PROVIDERS)) providers[id] = { name: p.name, ready: !!env[p.keyName] };
+        return json({ providers, judge: !!(env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY) });
+      }
+
+      if (url.pathname === "/ask" && req.method === "POST") {
+        const { provider, prompt } = await req.json();
+        const p = PROVIDERS[provider];
+        if (!p) return json({ error: `Unknown member: ${provider}` }, 400);
+        if (!prompt || typeof prompt !== "string" || prompt.length > 4000) {
+          return json({ error: "Question must be 1–4000 characters" }, 400);
+        }
+        if (!env[p.keyName]) return json({ error: `No API key set for ${p.name} (${p.keyName})` }, 400);
+        const t0 = Date.now();
+        const result = await p.run(prompt, env);
+        if (!result.text) throw new Error("Empty answer returned");
+        return json({ ...result, ms: Date.now() - t0 });
+      }
+
+      if (url.pathname === "/judge" && req.method === "POST") {
+        const { prompt, answers } = await req.json();
+        if (!Array.isArray(answers) || answers.length < 2) return json({ error: "Need at least 2 answers" }, 400);
+        const t0 = Date.now();
+        const result = await judge(String(prompt || "").slice(0, 4000), answers.slice(0, 8), env);
+        return json({ ...result, ms: Date.now() - t0 });
+      }
+
+      return json({ error: "Not found" }, 404);
+    } catch (e) {
+      return json({ error: e && e.message ? e.message : String(e) }, 502);
+    }
+  },
+};
