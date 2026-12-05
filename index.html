@@ -14,10 +14,17 @@
     --bg:#0b0f1a; --panel:#121827; --panel2:#182033; --line:#26304a;
     --text:#e8ebf2; --muted:#8d97ad; --gold:#d6b25e; --gold2:#f0d48a; --bad:#ef6b6b;
     --claude:#d97757; --chatgpt:#10a37f; --perplexity:#20b8cd; --muse:#4f8bff; --gemini:#a87ffb; --chair:#d6b25e;
+    --strong:#fff; --glow:#1d2640; --on-gold:#1b1405;
+  }
+  [data-theme=light]{
+    --bg:#f5f3ed; --panel:#ffffff; --panel2:#f0ede4; --line:#e0dacb;
+    --text:#1c2130; --muted:#646b7d; --gold:#a8822c; --gold2:#8a6a1f; --bad:#c43d3d;
+    --strong:#000; --glow:#fff3d1; --on-gold:#fff;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none !important}
   html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,sans-serif}
-  body{background:radial-gradient(1200px 500px at 50% -200px,#1d2640 0%,transparent 70%),var(--bg);min-height:100vh}
+  body{background:radial-gradient(1200px 500px at 50% -200px,var(--glow) 0%,transparent 70%),var(--bg);min-height:100vh;transition:background-color .25s,color .25s}
   .wrap{max-width:1100px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 60px}
   header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
   .brand{display:flex;align-items:center;gap:12px}
@@ -39,7 +46,7 @@
   .row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
   .toggle{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px;cursor:pointer}
   .toggle input{accent-color:var(--gold);width:17px;height:17px}
-  .go{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#1b1405;border:0;border-radius:12px;padding:12px 26px;font-weight:700;font-size:15px;letter-spacing:.04em;cursor:pointer;min-width:140px}
+  .go{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--on-gold);border:0;border-radius:12px;padding:12px 26px;font-weight:700;font-size:15px;letter-spacing:.04em;cursor:pointer;min-width:140px}
   .go:disabled{opacity:.55;cursor:wait}
   .hint{color:var(--muted);font-size:12px;margin-top:8px}
 
@@ -48,12 +55,50 @@
   .card-h{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
   .who{display:flex;align-items:center;gap:9px;font-weight:600}
   .who .dot{width:10px;height:10px;border-radius:50%;background:var(--c)}
+  .mono{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;letter-spacing:.02em;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent)}
+  .rank{font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:999px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+  .rank.r1{color:var(--on-gold);background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:transparent}
+  .skel i{display:block;height:11px;border-radius:6px;margin:11px 0;background:linear-gradient(90deg,var(--panel2) 0%,color-mix(in srgb,var(--c) 22%,var(--panel2)) 50%,var(--panel2) 100%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+  .wait-note{color:var(--muted);font-size:12px;margin-top:4px}
+  @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+  @keyframes land{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .card.landed .body,.card.landed .foot{animation:land .45s ease both}
+  .card{transition:box-shadow .3s,border-color .3s}
+  .card.flash{box-shadow:0 0 0 2px var(--c)}
+
+  .glance{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;animation:land .35s ease both}
+  .gl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:2px 4px 10px}
+  .gl-title{font-family:Cinzel,serif;letter-spacing:.06em;color:var(--gold2);font-size:14px}
+  .agree{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+  .agree .segs{display:flex;gap:3px}
+  .agree .segs i{width:14px;height:8px;border-radius:3px;background:var(--line)}
+  .agree .segs i.on{background:var(--gold)}
+  .agree b{color:var(--text)}
+  .consensus{margin:0 4px 10px;padding:9px 12px;border-radius:10px;background:color-mix(in srgb,var(--gold) 9%,var(--panel2));border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line));font-size:14px}
+  .consensus span{color:var(--gold2);font-weight:600;margin-right:6px}
+  .gl-rows{display:flex;flex-direction:column;gap:6px}
+  .gl-row{--c:var(--gold);display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,background .2s;animation:land .3s ease both}
+  .gl-row:hover,.gl-row.active{border-color:var(--c)}
+  .gl-row.active{background:color-mix(in srgb,var(--c) 8%,var(--panel2))}
+  .gl-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .gl-name{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
+  .gl-name .t{color:var(--muted);font-weight:400;font-size:12px;font-variant-numeric:tabular-nums}
+  .gl-pick{font-size:13.5px;line-height:1.4;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .gl-pick.skel-line{height:11px;width:70%;border-radius:6px;margin:4px 0;background:linear-gradient(90deg,var(--panel) 0%,color-mix(in srgb,var(--c) 22%,var(--panel)) 50%,var(--panel) 100%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+  .gl-pick.err{color:var(--bad)}
+  .gl-conf{flex:none;width:86px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .gl-conf b{color:var(--text);font-size:14px}
+  .gl-conf .bar{width:100%;height:6px;border-radius:4px;background:var(--line);overflow:hidden}
+  .gl-conf .bar i{display:block;height:100%;width:0;background:var(--c);border-radius:4px;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+  .dots{display:none;justify-content:center;align-items:center;gap:6px;margin-top:14px}
+  .dots i{width:7px;height:7px;border-radius:4px;background:var(--line);transition:width .25s,background .25s}
+  .dots i.on{width:20px;background:var(--gold)}
   .meta{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
   .body{padding:12px 16px;flex:1;overflow-wrap:anywhere}
   .body p{margin:.5em 0}.body ul,.body ol{padding-left:1.25em;margin:.4em 0}
   .body h1,.body h2,.body h3,.body h4{font-size:15px;margin:.9em 0 .3em;color:var(--gold2)}
   .body a{color:var(--c)}
-  .body strong{color:#fff}
+  .body strong{color:var(--strong)}
   .body table{border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}
   .body td,.body th{border:1px solid var(--line);padding:4px 8px}
   .body code{background:var(--panel2);padding:1px 5px;border-radius:5px}
@@ -97,7 +142,14 @@
   .status{font-size:13px;margin-top:12px;min-height:1.2em}
   .dlg-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   .ghost{background:none;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 16px;cursor:pointer}
-  @media (max-width:520px){h1{font-size:21px}.go{width:100%}.grid{grid-template-columns:1fr}}
+  @media (max-width:520px){h1{font-size:21px}.tag{font-size:10.5px;letter-spacing:.04em;white-space:nowrap}.crest{width:36px;height:36px}.icon-btn{width:38px;height:38px}.go{width:100%}}
+  @media (max-width:640px){
+    .grid{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;margin:10px -16px 0;padding:0 16px 4px;scroll-padding:0 16px;align-items:flex-start;scrollbar-width:none;overscroll-behavior-x:contain}
+    .grid::-webkit-scrollbar{display:none}
+    .grid>.card{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always}
+    .dots{display:flex}
+    .gl-conf{width:64px}
+  }
 </style>
 </head>
 <body>
@@ -114,6 +166,9 @@
       <div><h1>AI COUNCIL</h1><div class="tag">One question · many minds</div></div>
     </div>
     <div class="hdr-btns">
+    <button class="icon-btn" id="themeBtn" title="Light / dark theme" aria-label="Toggle light or dark theme">
+      <svg id="themeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"></svg>
+    </button>
     <button class="icon-btn" id="openHistory" title="Saved runs" aria-label="Saved runs">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
     </button>
@@ -141,6 +196,12 @@
     <div class="q" id="runQ"></div>
     <button class="save-btn" id="saveRun">Save this run</button>
   </div>
+  <section class="glance" id="glance" hidden>
+    <div class="gl-head"><span class="gl-title">Council at a glance</span><span class="agree" id="agree"></span></div>
+    <div id="consensus"></div>
+    <div class="gl-rows" id="glRows"></div>
+  </section>
+  <div class="dots" id="dots"></div>
   <section class="grid" id="results"></section>
 </div>
 
@@ -166,12 +227,13 @@
 
 <script>
 const MEMBERS = [
-  { id: "claude",     name: "Claude",     color: "var(--claude)" },
-  { id: "chatgpt",    name: "ChatGPT",    color: "var(--chatgpt)" },
-  { id: "perplexity", name: "Perplexity", color: "var(--perplexity)" },
-  { id: "gemini",     name: "Gemini",     color: "var(--gemini)" },
-  { id: "muse",       name: "Muse",       color: "var(--muse)" },
+  { id: "claude",     name: "Claude",     color: "var(--claude)",     mono: "Cl" },
+  { id: "chatgpt",    name: "ChatGPT",    color: "var(--chatgpt)",    mono: "GP" },
+  { id: "perplexity", name: "Perplexity", color: "var(--perplexity)", mono: "Px" },
+  { id: "gemini",     name: "Gemini",     color: "var(--gemini)",     mono: "Ge" },
+  { id: "muse",       name: "Muse",       color: "var(--muse)",       mono: "Mu" },
 ];
+const CHAIR = { id: "chair", name: "Chair's Verdict", color: "var(--chair)", mono: "★" };
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem("council." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -194,7 +256,18 @@ function md(text) {
     div.querySelectorAll("a").forEach(a => { a.target = "_blank"; a.rel = "noopener"; });
     return div.innerHTML;
   }
-  return "<p>" + esc(text).replace(/\n/g, "<br>") + "</p>";
+  // fallback if the markdown library didn't load: headings, bold, italics, bullets, links
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/(^|\W)\*(?!\s)(.+?)\*(?=\W|$)/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  let html = "", list = null;
+  for (const raw of String(text).split("\n")) {
+    const line = raw.trimEnd(), b = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)$/), h = line.match(/^#{1,6}\s+(.*)$/);
+    if (b) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(b[1])}</li>`; continue; }
+    if (list) { html += "</ul>"; list = null; }
+    if (h) html += `<h4>${inline(h[1])}</h4>`;
+    else if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
 }
 
 function renderChips() {
@@ -256,8 +329,8 @@ function makeCard(member, extraClass = "") {
   card.className = "card " + extraClass;
   card.style.setProperty("--c", member.color);
   card.innerHTML = `
-    <div class="card-h"><div class="who"><span class="dot"></span>${esc(member.name)}</div><div class="meta">0s</div></div>
-    <div class="body"><div class="wait"><div class="spin"></div><span>${extraClass ? "Weighing the answers…" : "Researching…"}</span></div></div>
+    <div class="card-h"><div class="who"><span class="mono">${esc(member.mono || member.name[0])}</span>${esc(member.name)}<span class="rank" hidden></span></div><div class="meta">0s</div></div>
+    <div class="body"><div class="skel"><i></i><i style="width:92%"></i><i style="width:78%"></i><i style="width:86%"></i><i style="width:60%"></i></div><div class="wait-note">${extraClass ? "Weighing the answers…" : "Researching the web…"}</div></div>
     <div class="foot" hidden></div>`;
   const t0 = Date.now();
   const meta = card.querySelector(".meta");
@@ -268,6 +341,7 @@ function makeCard(member, extraClass = "") {
       clearInterval(timer);
       meta.textContent = `${(result.ms / 1000).toFixed(1)}s · ${result.model || ""}`;
       card.querySelector(".body").innerHTML = md(result.text);
+      card.classList.add("landed");
       const foot = card.querySelector(".foot");
       foot.hidden = false;
       const src = (result.sources || []);
@@ -285,8 +359,118 @@ function makeCard(member, extraClass = "") {
       clearInterval(timer);
       meta.textContent = "failed";
       card.querySelector(".body").innerHTML = `<p class="err">${esc(err.message || err)}</p>`;
+      card.classList.add("landed");
+    },
+    setRank(n) {
+      const r = card.querySelector(".rank");
+      r.hidden = false; r.textContent = ordinal(n); r.classList.toggle("r1", n === 1);
     },
   };
+}
+
+// ---------- results board: cards + "at a glance" strip ----------
+let board = null;
+const ordinal = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+const isCarousel = () => window.matchMedia("(max-width:640px)").matches;
+function plainText(t) { return String(t).replace(/\[(.*?)\]\(.*?\)/g, "$1").replace(/[*_`#>]+/g, "").replace(/\s+/g, " ").trim(); }
+function bottomLine(text) {
+  const lines = String(text || "").split("\n").filter((l) => /bottom line/i.test(l));
+  if (!lines.length) {
+    const first = plainText(text).split(/(?<=[.!?])\s/)[0] || "";
+    return { pick: first.length > 170 ? first.slice(0, 167) + "…" : first, conf: null };
+  }
+  let l = plainText(lines[lines.length - 1]).replace(/^.*?bottom line\s*:?\s*/i, "");
+  let conf = null;
+  const cm = l.match(/[—–-]?\s*\(?confidence\s*:?\s*(\d{1,3})\s*%?\)?\.?\s*$/i);
+  if (cm) { conf = Math.min(100, +cm[1]); l = l.slice(0, cm.index).replace(/[\s—–-]+$/, ""); }
+  return { pick: l, conf };
+}
+function splitVerdict(text) { // the Chair starts with "AGREEMENT: n/m — consensus"
+  const m = String(text || "").match(/^\s*\**AGREEMENT:?\**\s*(\d+)\s*\/\s*(\d+)\s*[—–:-]+\s*(.+)$/im);
+  if (!m) return { body: text, agree: null };
+  return { body: String(text).replace(m[0], "").trim(), agree: { n: +m[1], of: +m[2], pick: plainText(m[3]) } };
+}
+function newBoard() {
+  board = { entries: [], finished: 0 };
+  $("results").innerHTML = ""; $("glRows").innerHTML = ""; $("agree").innerHTML = ""; $("consensus").innerHTML = ""; $("dots").innerHTML = "";
+  $("glance").hidden = false;
+}
+function addEntry(member, verdict) {
+  const card = makeCard(member, verdict ? "verdict" : "");
+  const e = { member, card, verdict: !!verdict, status: "pending" };
+  card.el.addEventListener("click", () => highlight(e, false));
+  if (verdict) { $("results").prepend(card.el); board.entries.unshift(e); renderAgree(); requestAnimationFrame(() => { $("results").scrollLeft = 0; syncActive(); }); }
+  else {
+    $("results").appendChild(card.el); board.entries.push(e);
+    e.row = document.createElement("button");
+    e.row.type = "button"; e.row.className = "gl-row";
+    e.row.style.setProperty("--c", member.color);
+    e.row.onclick = () => highlight(e, true);
+    $("glRows").appendChild(e.row);
+    renderRow(e);
+  }
+  renderDots();
+  return e;
+}
+function entryDone(e, result, rank) {
+  e.status = "done";
+  if (e.verdict) {
+    const v = splitVerdict(result.text);
+    e.agree = v.agree;
+    e.card.done({ ...result, text: v.body });
+    renderAgree();
+    return;
+  }
+  e.result = result; e.bl = bottomLine(result.text);
+  e.rank = rank || ++board.finished;
+  e.card.done(result); e.card.setRank(e.rank);
+  renderRow(e);
+}
+function entryFail(e, err) { e.status = "failed"; e.err = err; e.card.fail(err); if (e.verdict) renderAgree(); else renderRow(e); }
+function renderRow(e) {
+  const m = e.member, r = e.row;
+  r.classList.toggle("pending", e.status === "pending");
+  const name = `<span class="gl-name">${esc(m.name)}${e.rank ? `<span class="rank ${e.rank === 1 ? "r1" : ""}">${ordinal(e.rank)}</span>` : ""}${e.result ? `<span class="t">${(e.result.ms / 1000).toFixed(0)}s</span>` : ""}</span>`;
+  let pick, conf = "";
+  if (e.status === "pending") pick = `<span class="gl-pick skel-line"></span>`;
+  else if (e.status === "failed") pick = `<span class="gl-pick err">Couldn't answer: ${esc((e.err && e.err.message) || e.err || "error")}</span>`;
+  else {
+    pick = `<span class="gl-pick">${esc(e.bl.pick || "Answered (no bottom line given)")}</span>`;
+    conf = e.bl.conf != null ? `<b>${e.bl.conf}%</b><span class="bar"><i data-w="${e.bl.conf}"></i></span>` : `<span>no %</span>`;
+  }
+  r.innerHTML = `<span class="mono">${esc(m.mono)}</span><span class="gl-main">${name}${pick}</span><span class="gl-conf">${conf}</span>`;
+  const bar = r.querySelector(".bar i");
+  if (bar) requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.width = bar.dataset.w + "%"; }));
+}
+function renderAgree() {
+  const v = board.entries.find((x) => x.verdict);
+  if (!v) { $("agree").innerHTML = ""; $("consensus").innerHTML = ""; return; }
+  if (v.status === "pending") { $("agree").innerHTML = `<span class="spin" style="width:12px;height:12px;--c:var(--gold)"></span> The Chair is comparing…`; return; }
+  if (!v.agree) { $("agree").innerHTML = ""; $("consensus").innerHTML = ""; return; }
+  const { n, of, pick } = v.agree;
+  $("agree").innerHTML = `<span class="segs">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span><b>${n} of ${of}</b> agree`;
+  $("consensus").innerHTML = `<div class="consensus"><span>Consensus</span>${esc(pick)}</div>`;
+}
+function renderDots() {
+  $("dots").innerHTML = board.entries.map(() => "<i></i>").join("");
+  syncActive();
+}
+function highlight(e, scroll) {
+  const el = e.card.el;
+  if (scroll) {
+    if (isCarousel()) { $("glance").scrollIntoView({ behavior: "smooth", block: "start" }); el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); }
+    else el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 900);
+  if (!isCarousel()) board.entries.forEach((x) => x.row && x.row.classList.toggle("active", x === e));
+}
+function syncActive() { // which card is in view on the phone carousel
+  if (!board || !isCarousel()) return;
+  const g = $("results"), cards = [...g.children];
+  if (!cards.length) return;
+  const i = Math.max(0, Math.min(cards.length - 1, Math.round(g.scrollLeft / (cards[0].offsetWidth + 12))));
+  [...$("dots").children].forEach((d, j) => d.classList.toggle("on", j === i));
+  board.entries.forEach((x) => x.row && x.row.classList.toggle("active", x.card.el === cards[i]));
 }
 
 async function convene() {
@@ -299,28 +483,25 @@ async function convene() {
   $("go").disabled = true;
   $("go").textContent = "IN SESSION…";
   $("hint").textContent = `Asking ${members.length} AI${members.length > 1 ? "s" : ""} at once…`;
-  const grid = $("results");
-  grid.innerHTML = "";
+  newBoard();
   $("runbar").hidden = true;
   currentRun = { prompt, ts: Date.now(), answers: [], verdict: null, ...(attached ? { context: attached.context, source: attached.source } : {}) };
 
   const answers = [];
   await Promise.allSettled(members.map(async (m) => {
-    const card = makeCard(m);
-    grid.appendChild(card.el);
+    const e = addEntry(m, false);
     try {
       const r = await api("/ask", { provider: m.id, prompt, ...(attached || {}) });
-      card.done(r);
+      entryDone(e, r);
       answers.push({ name: m.name, text: r.text });
       currentRun.answers.push({ id: m.id, name: m.name, ...r });
-    } catch (e) { card.fail(e); }
+    } catch (err) { entryFail(e, err); }
   }));
 
   if ($("useJudge").checked && answers.length >= 2) {
-    const v = makeCard({ name: "Chair's Verdict", color: "var(--chair)" }, "verdict");
-    grid.prepend(v.el);
-    try { const vr = await api("/judge", { prompt, answers, ...(attached || {}) }); v.done(vr); currentRun.verdict = vr; }
-    catch (e) { v.fail(e); }
+    const v = addEntry(CHAIR, true);
+    try { const vr = await api("/judge", { prompt, answers, ...(attached || {}) }); entryDone(v, vr); currentRun.verdict = vr; }
+    catch (err) { entryFail(v, err); }
   }
 
   $("go").disabled = false;
@@ -392,19 +573,13 @@ async function loadRun(id) {
     if (!run) throw new Error("Couldn't find that run");
     $("history").close();
     $("prompt").value = run.prompt;
-    const grid = $("results");
-    grid.innerHTML = "";
+    newBoard();
+    const byTime = [...run.answers].sort((a, b) => (a.ms || 0) - (b.ms || 0));
     for (const a of run.answers) {
-      const m = MEMBERS.find(x => x.id === a.id) || { name: a.name, color: "var(--gold)" };
-      const card = makeCard(m);
-      grid.appendChild(card.el);
-      card.done(a);
+      const m = MEMBERS.find(x => x.id === a.id) || { name: a.name, color: "var(--gold)", mono: (a.name || "?").slice(0, 2) };
+      entryDone(addEntry(m, false), a, byTime.indexOf(a) + 1);
     }
-    if (run.verdict) {
-      const v = makeCard({ name: "Chair's Verdict", color: "var(--chair)" }, "verdict");
-      grid.prepend(v.el);
-      v.done(run.verdict);
-    }
+    if (run.verdict) entryDone(addEntry(CHAIR, true), run.verdict);
     setAttached(run.context ? { context: run.context, source: run.source } : null);
     currentRun = run;
     showRunbar(run.prompt, true);
@@ -434,7 +609,20 @@ function readHandoff() {
   history.replaceState(null, "", location.pathname + location.search);
 }
 
+// ---------- theme ----------
+const ICON_SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
+const ICON_MOON = '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("themeIcon").innerHTML = t === "light" ? ICON_MOON : ICON_SUN;
+  document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#f5f3ed" : "#0b0f1a";
+}
+applyTheme(store.get("theme", "dark"));
+$("themeBtn").onclick = () => { const t = document.documentElement.dataset.theme === "light" ? "dark" : "light"; store.set("theme", t); applyTheme(t); };
+
 // wiring
+$("results").addEventListener("scroll", () => requestAnimationFrame(syncActive), { passive: true });
+window.addEventListener("resize", syncActive);
 $("attRemove").onclick = () => setAttached(null);
 $("go").onclick = convene;
 $("saveRun").onclick = saveRun;

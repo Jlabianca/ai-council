@@ -38,7 +38,8 @@ Check the attached numbers against current news, injuries and lines, and say cle
 }
 
 const JUDGE_PROMPT = `You chair the "AI Council". Several AI models answered the same question independently. Compare them for the user.
-Use Markdown with these sections:
+Your FIRST line must be exactly: AGREEMENT: <n>/<m> — <the consensus answer in under 12 words>
+where m is how many members answered and n is how many of them back that consensus answer. Then a blank line, then Markdown with these sections:
 ### Consensus
 What most members agree on (name who).
 ### Where they split
