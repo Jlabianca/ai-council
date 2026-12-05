@@ -202,20 +202,27 @@ const PROVIDERS = {
     name: "Muse",
     keyName: "META_API_KEY",
     async run(prompt, env) {
-      const model = env.META_MODEL || "muse-spark-1.3";
-      const data = await post(
-        "https://api.meta.ai/v1/responses",
-        { Authorization: `Bearer ${env.META_API_KEY}` },
-        {
-          model,
-          input: [
-            { role: "developer", content: MEMBER_PROMPT() },
-            { role: "user", content: prompt },
-          ],
-          tools: [{ type: "web_search" }],
+      // Muse is in preview and model access varies by account: on a 404, try older versions.
+      const models = [...new Set([env.META_MODEL, "muse-spark-1.3", "muse-spark-1.2", "muse-spark-1.1"].filter(Boolean))];
+      let lastErr;
+      for (const model of models) {
+        try {
+          const data = await post(
+            "https://api.meta.ai/v1/responses",
+            { Authorization: `Bearer ${env.META_API_KEY}` },
+            {
+              model,
+              input: `${MEMBER_PROMPT()}\n\nQuestion: ${prompt}`,
+              tools: [{ type: "web_search" }],
+            }
+          );
+          return { ...parseResponses(data), model };
+        } catch (e) {
+          lastErr = e;
+          if (!String(e.message).startsWith("404")) throw e;
         }
-      );
-      return { ...parseResponses(data), model };
+      }
+      throw new Error(`${lastErr.message} (tried ${models.join(", ")})`);
     },
   },
 };
