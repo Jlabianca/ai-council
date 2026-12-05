@@ -1,3 +1,6 @@
 name = "ai-council"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+[[kv_namespaces]]
+binding = "HISTORY"
+id = "57311dcb50984975998b244ce81195d9"
