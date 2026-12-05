@@ -2,6 +2,8 @@
 
 Type one question and Claude, ChatGPT, Perplexity, Gemini and Muse each search the web and answer it at the same time. Their answers show up side by side, and an optional **Chair's Verdict** compares them.
 
+https://jlabianca.github.io/ai-council/
+
 ```
 index.html  →  your Cloudflare Worker (holds the API keys)  →  Claude / ChatGPT / Perplexity / Gemini / Muse
 ```
