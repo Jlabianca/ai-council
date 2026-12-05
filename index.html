@@ -84,6 +84,10 @@
   .hist-list .open span{color:var(--muted);font-size:12px}
   .hist-list .del{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;width:30px;height:30px;cursor:pointer;flex:none}
   .hist-list .del:hover{color:var(--bad);border-color:var(--bad)}
+  .attached{margin-top:10px;border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));background:color-mix(in srgb,var(--gold) 6%,var(--panel2));border-radius:12px;padding:10px 12px}
+  .attached .att-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--gold2);font-weight:600}
+  .attached pre{white-space:pre-wrap;font:12.5px/1.5 Inter,system-ui,sans-serif;color:var(--muted);margin:8px 0 0;max-height:220px;overflow-y:auto}
+  .attached details summary{cursor:pointer;color:var(--muted);font-size:12px;margin-top:4px}
   .empty{color:var(--muted);font-size:14px;padding:12px 0}
   dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(460px,92vw)}
   dialog::backdrop{background:rgba(0,0,0,.6)}
@@ -121,6 +125,10 @@
 
   <section class="ask">
     <textarea id="prompt" placeholder="Ask the council… e.g. Give me the best NBA prop bet tonight"></textarea>
+    <div class="attached" id="attached" hidden>
+      <div class="att-h"><span id="attTitle">📊 Data attached</span><button class="small-btn" id="attRemove" title="Remove the attached data">Remove</button></div>
+      <details><summary>Show what the AIs will see</summary><pre id="attText"></pre></details>
+    </div>
     <div class="members" id="members"></div>
     <div class="row">
       <label class="toggle"><input type="checkbox" id="useJudge" checked> Chair's verdict (compare answers)</label>
@@ -174,6 +182,7 @@ let selected = new Set(store.get("selected", MEMBERS.map(m => m.id)));
 let unavailable = new Set();
 let serverHistory = false;
 let currentRun = null;
+let attached = null;   // { context, source } handed over from another tool (e.g. Gridiron Sim)
 const $ = (id) => document.getElementById(id);
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
@@ -293,14 +302,14 @@ async function convene() {
   const grid = $("results");
   grid.innerHTML = "";
   $("runbar").hidden = true;
-  currentRun = { prompt, ts: Date.now(), answers: [], verdict: null };
+  currentRun = { prompt, ts: Date.now(), answers: [], verdict: null, ...(attached ? { context: attached.context, source: attached.source } : {}) };
 
   const answers = [];
   await Promise.allSettled(members.map(async (m) => {
     const card = makeCard(m);
     grid.appendChild(card.el);
     try {
-      const r = await api("/ask", { provider: m.id, prompt });
+      const r = await api("/ask", { provider: m.id, prompt, ...(attached || {}) });
       card.done(r);
       answers.push({ name: m.name, text: r.text });
       currentRun.answers.push({ id: m.id, name: m.name, ...r });
@@ -310,7 +319,7 @@ async function convene() {
   if ($("useJudge").checked && answers.length >= 2) {
     const v = makeCard({ name: "Chair's Verdict", color: "var(--chair)" }, "verdict");
     grid.prepend(v.el);
-    try { const vr = await api("/judge", { prompt, answers }); v.done(vr); currentRun.verdict = vr; }
+    try { const vr = await api("/judge", { prompt, answers, ...(attached || {}) }); v.done(vr); currentRun.verdict = vr; }
     catch (e) { v.fail(e); }
   }
 
@@ -396,6 +405,7 @@ async function loadRun(id) {
       grid.prepend(v.el);
       v.done(run.verdict);
     }
+    setAttached(run.context ? { context: run.context, source: run.source } : null);
     currentRun = run;
     showRunbar(run.prompt, true);
     $("hint").textContent = `Saved run from ${fmtDate(run.savedAt || run.ts)}.`;
@@ -403,7 +413,29 @@ async function loadRun(id) {
   } catch (e) { $("histStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 
+// ---------- data handed over from Gridiron Sim (or another tool) ----------
+function setAttached(a) {
+  attached = a && a.context ? { context: String(a.context).slice(0, 8000), source: a.source || "model" } : null;
+  $("attached").hidden = !attached;
+  if (attached) {
+    $("attTitle").textContent = `📊 ${attached.source} data attached`;
+    $("attText").textContent = attached.context;
+  }
+}
+function readHandoff() {
+  const m = location.hash.match(/^#handoff=(.+)$/);
+  if (!m) return;
+  try {
+    const h = JSON.parse(decodeURIComponent(m[1]));
+    if (h.question) $("prompt").value = String(h.question).slice(0, 4000);
+    setAttached(h);
+    $("hint").textContent = `Sent over from ${h.source || "another tool"}. Edit the question if you like, then tap Search.`;
+  } catch (e) { /* ignore a bad link */ }
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
 // wiring
+$("attRemove").onclick = () => setAttached(null);
 $("go").onclick = convene;
 $("saveRun").onclick = saveRun;
 $("openHistory").onclick = openHistory;
@@ -423,6 +455,8 @@ $("saveSettings").onclick = async () => { saveFields(); $("setStatus").textConte
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
 
 renderChips();
+readHandoff();
+window.addEventListener("hashchange", readHandoff);
 if (settings().url) checkProviders(false); else $("hint").innerHTML = 'First time? Tap the gear icon and add your Worker URL.';
 </script>
 </body>

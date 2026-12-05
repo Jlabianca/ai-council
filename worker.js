@@ -26,6 +26,17 @@ Today is ${today()} (US Eastern).
 - For betting questions: no outcome is guaranteed; give the line/odds you found and where you found them.
 - Keep it under 350 words. Use Markdown.`;
 
+// Data handed over from another of Joe's tools (e.g. Gridiron Sim) rides along with the question.
+function withContext(prompt, context, source) {
+  if (!context) return prompt;
+  return `${prompt}
+
+--- Data from my own ${source || "model"} (attached by me; treat it as one input) ---
+${context}
+--- End of attached data ---
+Check the attached numbers against current news, injuries and lines, and say clearly where you agree or disagree with them.`;
+}
+
 const JUDGE_PROMPT = `You chair the "AI Council". Several AI models answered the same question independently. Compare them for the user.
 Use Markdown with these sections:
 ### Consensus
@@ -285,24 +296,26 @@ export default {
       }
 
       if (url.pathname === "/ask" && req.method === "POST") {
-        const { provider, prompt } = await req.json();
+        const { provider, prompt, context, source } = await req.json();
         const p = PROVIDERS[provider];
         if (!p) return json({ error: `Unknown member: ${provider}` }, 400);
         if (!prompt || typeof prompt !== "string" || prompt.length > 4000) {
           return json({ error: "Question must be 1–4000 characters" }, 400);
         }
         if (!env[p.keyName]) return json({ error: `No API key set for ${p.name} (${p.keyName})` }, 400);
+        if (context && (typeof context !== "string" || context.length > 8000)) return json({ error: "Attached data is too long" }, 400);
         const t0 = Date.now();
-        const result = await p.run(prompt, env);
+        const result = await p.run(withContext(prompt, context, source), env);
         if (!result.text) throw new Error("Empty answer returned");
         return json({ ...result, ms: Date.now() - t0 });
       }
 
       if (url.pathname === "/judge" && req.method === "POST") {
-        const { prompt, answers } = await req.json();
+        const { prompt, answers, context, source } = await req.json();
         if (!Array.isArray(answers) || answers.length < 2) return json({ error: "Need at least 2 answers" }, 400);
         const t0 = Date.now();
-        const result = await judge(String(prompt || "").slice(0, 4000), answers.slice(0, 8), env);
+        const q = withContext(String(prompt || "").slice(0, 4000), typeof context === "string" ? context.slice(0, 8000) : "", source);
+        const result = await judge(q, answers.slice(0, 8), env);
         return json({ ...result, ms: Date.now() - t0 });
       }
 
