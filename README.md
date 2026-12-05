@@ -1,9 +1,9 @@
 # AI Council
 
-Type one question and Claude, ChatGPT, Perplexity and Muse each search the web and answer it at the same time. Their answers show up side by side, and an optional **Chair's Verdict** compares them.
+Type one question and Claude, ChatGPT, Perplexity, Gemini and Muse each search the web and answer it at the same time. Their answers show up side by side, and an optional **Chair's Verdict** compares them.
 
 ```
-index.html  →  your Cloudflare Worker (holds the API keys)  →  Claude / ChatGPT / Perplexity / Muse
+index.html  →  your Cloudflare Worker (holds the API keys)  →  Claude / ChatGPT / Perplexity / Gemini / Muse
 ```
 
 The keys live only in the Worker. The page never sees them, so it's safe to host the page publicly on GitHub Pages.
@@ -17,6 +17,7 @@ The keys live only in the Worker. The page never sees them, so it's safe to host
 | Claude | console.anthropic.com → API Keys | `ANTHROPIC_API_KEY` |
 | ChatGPT | platform.openai.com → API keys | `OPENAI_API_KEY` |
 | Perplexity | perplexity.ai → Settings → API | `PERPLEXITY_API_KEY` |
+| Gemini | aistudio.google.com → Get API key (has a free tier) | `GEMINI_API_KEY` |
 | Muse (Meta) | dev.meta.ai → API keys (US public preview, $20 starter credit) | `META_API_KEY` |
 
 Each provider bills separately and needs a few dollars of credit loaded. A Search typically costs a few cents per AI.
@@ -54,6 +55,7 @@ Add these as **Text** variables on the Worker. No code changes needed.
 | `CLAUDE_MODEL` | `claude-sonnet-5-5` (use `claude-opus-5-5` for max quality) |
 | `OPENAI_MODEL` | `gpt-6-astra` |
 | `META_MODEL` | `muse-spark-1.3` |
+| `GEMINI_MODEL` | `gemini-3.8-flash` |
 | `PERPLEXITY_EFFORT` | `fast` (Perplexity Agent API preset) |
 | `JUDGE_MODEL` | same as Claude |
 

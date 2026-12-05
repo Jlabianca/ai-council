@@ -6,10 +6,11 @@
 //   OPENAI_API_KEY      – ChatGPT         (platform.openai.com)
 //   PERPLEXITY_API_KEY  – Perplexity      (perplexity.ai/account/api)
 //   META_API_KEY        – Muse Spark      (dev.meta.ai)
+//   GEMINI_API_KEY      – Gemini          (aistudio.google.com)
 //   COUNCIL_PASSCODE    – any phrase; the page must send it (stops strangers using your credits)
 // Optional plain variables:
 //   ALLOWED_ORIGINS     – e.g. https://jlabianca.github.io  (comma-separated, default *)
-//   CLAUDE_MODEL, OPENAI_MODEL, META_MODEL, PERPLEXITY_EFFORT, JUDGE_MODEL
+//   CLAUDE_MODEL, OPENAI_MODEL, META_MODEL, GEMINI_MODEL, PERPLEXITY_EFFORT, JUDGE_MODEL
 
 const today = () =>
   new Date().toLocaleDateString("en-US", {
@@ -166,6 +167,34 @@ const PROVIDERS = {
         { effort, input: `${MEMBER_PROMPT()}\n\nQuestion: ${prompt}` }
       );
       return { ...parseResponses(data), model: `agent (${effort})` };
+    },
+  },
+
+  gemini: {
+    name: "Gemini",
+    keyName: "GEMINI_API_KEY",
+    async run(prompt, env) {
+      const model = env.GEMINI_MODEL || "gemini-3.8-flash";
+      const data = await post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        { "x-goog-api-key": env.GEMINI_API_KEY },
+        {
+          systemInstruction: { parts: [{ text: MEMBER_PROMPT() }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+        }
+      );
+      const cand = (data.candidates || [])[0] || {};
+      const text = ((cand.content && cand.content.parts) || [])
+        .filter((p) => p.text && !p.thought)
+        .map((p) => p.text)
+        .join("");
+      const sources = ((cand.groundingMetadata && cand.groundingMetadata.groundingChunks) || [])
+        .map((c) => c.web)
+        .filter((w) => w && w.uri)
+        .map((w) => ({ title: w.title || w.uri, url: w.uri }));
+      if (!text && cand.finishReason) throw new Error(`No answer (finishReason: ${cand.finishReason})`);
+      return { text: text.trim(), sources: dedupe(sources), model };
     },
   },
 
