@@ -262,7 +262,7 @@ export default {
     const allowOrigin = allowed.includes("*") ? "*" : allowed.includes(origin) ? origin : allowed[0];
     const cors = {
       "Access-Control-Allow-Origin": allowOrigin,
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, X-Council-Key",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
@@ -281,7 +281,7 @@ export default {
       if (url.pathname === "/providers" && req.method === "GET") {
         const providers = {};
         for (const [id, p] of Object.entries(PROVIDERS)) providers[id] = { name: p.name, ready: !!env[p.keyName] };
-        return json({ providers, judge: !!(env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY) });
+        return json({ providers, judge: !!(env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY), history: !!env.HISTORY });
       }
 
       if (url.pathname === "/ask" && req.method === "POST") {
@@ -304,6 +304,37 @@ export default {
         const t0 = Date.now();
         const result = await judge(String(prompt || "").slice(0, 4000), answers.slice(0, 8), env);
         return json({ ...result, ms: Date.now() - t0 });
+      }
+
+      // ----- saved runs (needs a KV namespace bound as HISTORY) -----
+      if (url.pathname === "/history" || url.pathname.startsWith("/history/")) {
+        if (!env.HISTORY) return json({ error: "History storage isn't set up (KV binding HISTORY)" }, 501);
+        const id = decodeURIComponent(url.pathname.slice("/history/".length));
+        if (url.pathname === "/history" && req.method === "GET") {
+          const list = await env.HISTORY.list({ prefix: "run:", limit: 200 });
+          return json({ items: list.keys.map((k) => ({ id: k.name, ...(k.metadata || {}) })) });
+        }
+        if (url.pathname === "/history" && req.method === "POST") {
+          const run = await req.json();
+          if (!run || !run.prompt || !Array.isArray(run.answers)) return json({ error: "Bad run" }, 400);
+          const raw = JSON.stringify(run);
+          if (raw.length > 2_000_000) return json({ error: "Run too large to save" }, 413);
+          const savedAt = Date.now();
+          // Inverted timestamp so KV's alphabetical listing is newest-first.
+          const key = `run:${String(9_999_999_999_999 - savedAt).padStart(13, "0")}-${Math.random().toString(36).slice(2, 7)}`;
+          const metadata = { prompt: String(run.prompt).slice(0, 300), savedAt, count: run.answers.length };
+          await env.HISTORY.put(key, raw, { metadata });
+          return json({ id: key, ...metadata });
+        }
+        if (id.startsWith("run:") && req.method === "GET") {
+          const raw = await env.HISTORY.get(id);
+          if (!raw) return json({ error: "Not found" }, 404);
+          return json({ id, ...JSON.parse(raw) });
+        }
+        if (id.startsWith("run:") && req.method === "DELETE") {
+          await env.HISTORY.delete(id);
+          return json({ ok: true });
+        }
       }
 
       return json({ error: "Not found" }, 404);

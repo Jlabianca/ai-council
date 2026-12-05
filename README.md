@@ -46,6 +46,26 @@ Open the page → tap the ⚙️ gear → paste your Worker URL and passcode →
 
 ---
 
+## Saved runs (History)
+
+After a search, tap **Save this run**. The clock icon (top right) opens your saved runs; tap one to reopen it, ✕ to delete it.
+
+To share saved runs between your phone and computer, give the Worker a KV store once:
+
+```
+npx wrangler kv namespace create HISTORY
+```
+
+Copy the `id` it prints into `wrangler.toml`:
+
+```
+[[kv_namespaces]]
+binding = "HISTORY"
+id = "<the id it printed>"
+```
+
+Then run `npx wrangler deploy`. Without this, runs are saved in each browser only.
+
 ## Changing models
 
 Add these as **Text** variables on the Worker. No code changes needed.

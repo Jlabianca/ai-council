@@ -71,6 +71,20 @@
   .verdict{grid-column:1/-1;--c:var(--chair);background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 8%,var(--panel)),var(--panel))}
   .verdict .who{font-family:Cinzel,serif;letter-spacing:.06em;color:var(--gold2)}
 
+  .hdr-btns{display:flex;gap:8px}
+  .runbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .runbar .q{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%}
+  .save-btn{background:var(--panel);border:1px solid var(--gold);color:var(--gold2);border-radius:10px;padding:8px 16px;font-weight:600;cursor:pointer}
+  .save-btn:disabled{opacity:.6;cursor:default}
+  #history{width:min(620px,94vw)}
+  .hist-list{max-height:60vh;overflow-y:auto;margin:0;padding:0;list-style:none}
+  .hist-list li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel2)}
+  .hist-list .open{flex:1;min-width:0;background:none;border:0;color:var(--text);text-align:left;cursor:pointer;font:inherit;padding:0}
+  .hist-list .open b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hist-list .open span{color:var(--muted);font-size:12px}
+  .hist-list .del{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;width:30px;height:30px;cursor:pointer;flex:none}
+  .hist-list .del:hover{color:var(--bad);border-color:var(--bad)}
+  .empty{color:var(--muted);font-size:14px;padding:12px 0}
   dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(460px,92vw)}
   dialog::backdrop{background:rgba(0,0,0,.6)}
   dialog h2{font-family:Cinzel,serif;margin:0 0 12px;font-size:18px;color:var(--gold2)}
@@ -95,9 +109,14 @@
       </svg>
       <div><h1>AI COUNCIL</h1><div class="tag">One question · many minds</div></div>
     </div>
+    <div class="hdr-btns">
+    <button class="icon-btn" id="openHistory" title="Saved runs" aria-label="Saved runs">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+    </button>
     <button class="icon-btn" id="openSettings" title="Settings" aria-label="Settings">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
+    </div>
   </header>
 
   <section class="ask">
@@ -110,8 +129,19 @@
     <div class="hint" id="hint">Tip: Ctrl/⌘ + Enter to search.</div>
   </section>
 
+  <div class="runbar" id="runbar" hidden>
+    <div class="q" id="runQ"></div>
+    <button class="save-btn" id="saveRun">Save this run</button>
+  </div>
   <section class="grid" id="results"></section>
 </div>
+
+<dialog id="history">
+  <h2>Saved runs</h2>
+  <div class="status" id="histStatus" style="margin:0 0 10px"></div>
+  <ul class="hist-list" id="histList"></ul>
+  <div class="dlg-actions"><button class="ghost" id="closeHistory">Close</button></div>
+</dialog>
 
 <dialog id="settings">
   <h2>Settings</h2>
@@ -142,6 +172,8 @@ const store = {
 
 let selected = new Set(store.get("selected", MEMBERS.map(m => m.id)));
 let unavailable = new Set();
+let serverHistory = false;
+let currentRun = null;
 const $ = (id) => document.getElementById(id);
 
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
@@ -179,11 +211,11 @@ function renderChips() {
 
 function settings() { return { url: (store.get("url", "") || "").replace(/\/+$/, ""), key: store.get("key", "") }; }
 
-async function api(path, body) {
+async function api(path, body, method) {
   const { url, key } = settings();
   if (!url) throw new Error("Open Settings (gear icon) and add your Worker URL.");
   const res = await fetch(url + path, {
-    method: body ? "POST" : "GET",
+    method: method || (body ? "POST" : "GET"),
     headers: { "Content-Type": "application/json", "X-Council-Key": key },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -196,6 +228,7 @@ async function api(path, body) {
 async function checkProviders(showStatus) {
   try {
     const data = await api("/providers");
+    serverHistory = !!data.history;
     unavailable = new Set(Object.entries(data.providers).filter(([, p]) => !p.ready).map(([id]) => id));
     renderChips();
     if (showStatus) {
@@ -259,6 +292,8 @@ async function convene() {
   $("hint").textContent = `Asking ${members.length} AI${members.length > 1 ? "s" : ""} at once…`;
   const grid = $("results");
   grid.innerHTML = "";
+  $("runbar").hidden = true;
+  currentRun = { prompt, ts: Date.now(), answers: [], verdict: null };
 
   const answers = [];
   await Promise.allSettled(members.map(async (m) => {
@@ -268,23 +303,112 @@ async function convene() {
       const r = await api("/ask", { provider: m.id, prompt });
       card.done(r);
       answers.push({ name: m.name, text: r.text });
+      currentRun.answers.push({ id: m.id, name: m.name, ...r });
     } catch (e) { card.fail(e); }
   }));
 
   if ($("useJudge").checked && answers.length >= 2) {
     const v = makeCard({ name: "Chair's Verdict", color: "var(--chair)" }, "verdict");
     grid.prepend(v.el);
-    try { v.done(await api("/judge", { prompt, answers })); }
+    try { const vr = await api("/judge", { prompt, answers }); v.done(vr); currentRun.verdict = vr; }
     catch (e) { v.fail(e); }
   }
 
   $("go").disabled = false;
   $("go").textContent = "SEARCH";
   $("hint").textContent = `${answers.length} of ${members.length} answered.`;
+  if (currentRun.answers.length) showRunbar(prompt, false);
+}
+
+// ---------- saved runs ----------
+function showRunbar(prompt, saved) {
+  $("runQ").textContent = prompt;
+  $("saveRun").textContent = saved ? "Saved ✓" : "Save this run";
+  $("saveRun").disabled = saved;
+  $("runbar").hidden = false;
+}
+const localRuns = {
+  all() { return store.get("runs", []); },
+  save(run) { const runs = this.all(); const id = "local:" + run.ts; runs.unshift({ id, ...run }); store.set("runs", runs.slice(0, 40)); return id; },
+  get(id) { return this.all().find(r => r.id === id); },
+  del(id) { store.set("runs", this.all().filter(r => r.id !== id)); },
+};
+async function saveRun() {
+  if (!currentRun) return;
+  $("saveRun").disabled = true;
+  $("saveRun").textContent = "Saving…";
+  try {
+    if (serverHistory) await api("/history", currentRun);
+    else localRuns.save(currentRun);
+    showRunbar(currentRun.prompt, true);
+  } catch (e) {
+    $("saveRun").disabled = false;
+    $("saveRun").textContent = "Save failed — retry";
+    $("hint").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+  }
+}
+function fmtDate(ms) {
+  return new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+async function openHistory() {
+  $("history").showModal();
+  const list = $("histList");
+  list.innerHTML = "";
+  $("histStatus").textContent = "Loading…";
+  let items = [];
+  try {
+    if (serverHistory) items = (await api("/history")).items;
+    else items = localRuns.all().map(r => ({ id: r.id, prompt: r.prompt, savedAt: r.ts, count: r.answers.length }));
+    $("histStatus").textContent = serverHistory ? "Saved in your Worker — same list on every device." : "Saved in this browser only.";
+  } catch (e) {
+    $("histStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+    return;
+  }
+  if (!items.length) { list.innerHTML = `<li class="empty" style="border:0;background:none">Nothing saved yet. Run a search, then tap “Save this run”.</li>`; return; }
+  for (const it of items) {
+    const li = document.createElement("li");
+    li.innerHTML = `<button class="open"><b>${esc(it.prompt)}</b><span>${fmtDate(it.savedAt)} · ${it.count} answer${it.count === 1 ? "" : "s"}</span></button><button class="del" title="Delete" aria-label="Delete">✕</button>`;
+    li.querySelector(".open").onclick = () => loadRun(it.id);
+    li.querySelector(".del").onclick = async () => {
+      if (!confirm("Delete this saved run?")) return;
+      try { serverHistory ? await api("/history/" + encodeURIComponent(it.id), null, "DELETE") : localRuns.del(it.id); li.remove(); }
+      catch (e) { $("histStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    };
+    list.appendChild(li);
+  }
+}
+async function loadRun(id) {
+  try {
+    const run = id.startsWith("local:") ? localRuns.get(id) : await api("/history/" + encodeURIComponent(id));
+    if (!run) throw new Error("Couldn't find that run");
+    $("history").close();
+    $("prompt").value = run.prompt;
+    const grid = $("results");
+    grid.innerHTML = "";
+    for (const a of run.answers) {
+      const m = MEMBERS.find(x => x.id === a.id) || { name: a.name, color: "var(--gold)" };
+      const card = makeCard(m);
+      grid.appendChild(card.el);
+      card.done(a);
+    }
+    if (run.verdict) {
+      const v = makeCard({ name: "Chair's Verdict", color: "var(--chair)" }, "verdict");
+      grid.prepend(v.el);
+      v.done(run.verdict);
+    }
+    currentRun = run;
+    showRunbar(run.prompt, true);
+    $("hint").textContent = `Saved run from ${fmtDate(run.savedAt || run.ts)}.`;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) { $("histStatus").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 }
 
 // wiring
 $("go").onclick = convene;
+$("saveRun").onclick = saveRun;
+$("openHistory").onclick = openHistory;
+$("closeHistory").onclick = () => $("history").close();
+$("history").addEventListener("click", (e) => { if (e.target === $("history")) $("history").close(); });
 $("prompt").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) convene(); });
 $("useJudge").checked = store.get("judge", true);
 $("useJudge").onchange = (e) => store.set("judge", e.target.checked);
